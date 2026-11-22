@@ -1,0 +1,26 @@
+modules:
+  confluence:spaceSettings:
+    - key: wiki-markup-importer
+      resource: main
+      render: native
+      resolver:
+        function: resolver
+      title: Wiki Markup Importer for Confluence
+      route: wiki-markup-importer
+  function:
+    - key: resolver
+      handler: index.handler
+resources:
+  - key: main
+    path: src/app.tsx
+permissions:
+  scopes:
+    - read:space:confluence
+app:
+  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  runtime:
+    name: nodejs24.x
+    memoryMB: 256
+  # Every srcplugins app is paid via Atlassian; triggers then need filter.appIsLicensed: true.
+  licensing:
+    enabled: true
