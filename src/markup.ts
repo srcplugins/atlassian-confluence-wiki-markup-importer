@@ -13,7 +13,7 @@
 //    spelling, a macro the importer doesn't keep turned back into its tag as text.
 // Every change that loses content is counted in the report. Code and noformat bodies are never
 // changed.
-import { createHash, randomBytes } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { isRecord } from './shared/response.mjs';
 import { reportLimit } from './client';
 
@@ -129,7 +129,7 @@ function isBlockLine(line: string) {
 function tokenPrefix(markup: string) {
   const letters = 'ABCDEFGHJKLMNPQRSTUVXYZ';
   for (;;) {
-    const prefix = `WMI${[...randomBytes(10)].map((byte) => letters[byte % letters.length]).join('')}`;
+    const prefix = `WMI${Array.from({ length: 10 }, () => letters[randomInt(letters.length)]).join('')}`;
     if (!markup.includes(prefix)) return prefix;
   }
 }
@@ -514,7 +514,8 @@ function storageText(value: unknown) {
         ? piece.slice(9, -3)
         : unxml(
             piece
-              .replace(/<[^>]*>/g, '')
+              .split(/<[^>]*>/)
+              .join('')
               .replace(/&nbsp;/g, ' ')
               .replace(/&#(\d{1,7});/g, (whole, code: string) => character(whole, Number(code)))
               .replace(/&#x([0-9a-f]{1,6});/gi, (whole, code: string) =>
