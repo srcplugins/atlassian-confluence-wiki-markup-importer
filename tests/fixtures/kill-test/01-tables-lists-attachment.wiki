@@ -1,0 +1,28 @@
+h3. Summary
+
+Since release 4.2 the default value of {{reader.cache.mode}} changed from {{direct}} to {{prefetch}}. Each {{TileReader}} now keeps a prefetch buffer per open object, and the buffers are only released when the reader closes. A long-running service that opens many distinct objects through one reader grows until it runs out of memory.
+
+h3. Affected reads
+
+||Read path||Affected||
+|{{.tile}}, {{open()}} with read policy {{sequential}} or {{whole-file}}|yes|
+|{{.idx}} lookups through {{IndexCursor}}|no|
+|{{openRange()}} with an explicit length|yes, from 4.2.1|
+
+h3. Steps to reproduce
+
+# Start the sample service with a 160 MB heap.
+# Read 50,000 distinct objects through one reader, each once.
+# Watch the heap: it climbs by roughly the prefetch size per object.
+#* With {{prefetch}} the service fails after 2,000 to 3,000 objects.
+#* With {{direct}} all 50,000 reads complete.
+
+* The repro project is attached: [^tile-reader-prefetch-repro.zip]
+* The upstream discussion is at [https://example.com/tilekit/issues/117] and the proposed change at [https://example.com/tilekit/pull/121].
+
+h3. Notes
+
+# The documentation page {{guides/reading.html}} in 4.2 still lists {{direct}} as the default for {{reader.cache.mode}}, while {{ReaderDefaults.CACHE_MODE}} says {{prefetch}}.
+# Until a fixed library ships, setting {{direct}} for long-running processes avoids the growth.
+#* Short batch jobs are not affected in practice.
+#* The setting can be changed per reader.

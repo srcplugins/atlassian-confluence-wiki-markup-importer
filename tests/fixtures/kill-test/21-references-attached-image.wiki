@@ -1,0 +1,24 @@
+After the fix for PBB-905 the network pool's overflow size still doesn't count direct memory correctly. The graph suggests a slow leak: 
+
+!image-2026-01-05-10-00-00-000.png|width=600,height=120!
+
+A first look points at messages that span several frames:
+h3. Summary
+
+Messages larger than one frame collect shared buffer slices in {{FrameAssembler.LargeMessage}} [1]. 
+
+The normal {{Envelope.release()}} releases only the wrapper [3]. It doesn't call {{{}SharedBytes.release(){}}}, which is what returns a slice to the pool [4]. The assembled message keeps the slices until it is collected [2].
+
+[1] [FrameAssembler.LargeMessage collection and cleanup|https://example.com/pebblebed/blob/main/net/FrameAssembler.java#L500-L580]
+[2] [MessageHandler large-message assembly|https://example.com/pebblebed/blob/main/net/MessageHandler.java#L700-L790]
+[3] [Envelope.release()|https://example.com/pebblebed/blob/main/net/Envelope.java#L60-L74]
+[4] [SharedBytes.release() returns memory to the pool|https://example.com/pebblebed/blob/main/net/SharedBytes.java#L120-L139]
+h3. Impact
+
+It depends on how the buffer was allocated:
+ * Pool-eligible allocation: the region is never returned for reuse, a real leak of pool capacity, bounded by the configured pool size. 
+ * Oversized or pool-exhausted allocation: {{BufferPool}} allocates an unpooled direct buffer [5]. Those are freed when collected, so the metric overstates the memory in use. 
+
+So the overflow metric can grow without bound and doesn't equal live memory. The leak can also lower the pool's usable capacity over time.
+
+[5] [BufferPool overflow allocation|https://example.com/pebblebed/blob/main/util/BufferPool.java#L900-L940]

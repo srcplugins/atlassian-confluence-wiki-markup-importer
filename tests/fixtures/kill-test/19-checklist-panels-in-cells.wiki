@@ -1,0 +1,18 @@
+|| Task || Status || Notes ||
+| All artifacts and checksums present | {panel:bgColor=#bfffba}Pass{panel} | |
+| Release candidate build - Windows   | {panel:bgColor=#bfffba}Pass{panel} | |
+| Release candidate build - macOS     | {panel:bgColor=#bfffba}Pass{panel} | |
+| Release candidate build - Linux     | {panel:bgColor=#bfffba}Pass{panel} | |
+| Test suite passes - Windows         |{panel:bgColor=#bfffba}Pass{panel} | ORB-1610 opened for an intermittent failure |
+| Test suite passes - macOS           | {panel:bgColor=#bfffba}Pass{panel} | |
+| Test suite passes - Linux           | {panel:bgColor=#bfffba}Pass{panel} | |
+| All binaries run                    | {panel:bgColor=#bfffba}Pass{panel} | Checked on macOS |
+| LICENSE and NOTICE files checked    | {panel:bgColor=#bfffba}Pass{panel} | not a blocker, ORB-1609 filed |
+| Source artifact builds and tests    | {panel:bgColor=#bfffba}Pass{panel} | 4120 of 4121 passed on macOS (RangeIndexTest failed) |
+| Single node - Windows               | {panel:bgColor=#bfffba}Pass{panel} | |
+| Single node - macOS                 | {panel:bgColor=#bfffba}Pass{panel} | |
+| Single node - Linux                 | {panel:bgColor=#bfffba}Pass{panel} | Checked on Linux
+| Cluster of three                    | {panel:bgColor=#bfffba}Pass{panel} | Checked on Linux
+| Notebook samples                    | {panel:bgColor=#bfffba}Pass{panel} | Checked on macOS |
+| Performance suite                   | {panel:bgColor=#bfffba}Pass{panel} | Run for message sizes {4KB, 64KB, 1MB, 16MB} |
+| Upgrade from previous release       | | |

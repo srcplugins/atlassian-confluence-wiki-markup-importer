@@ -1,0 +1,37 @@
+A minimal example is attached and set up like this:
+ # A container view split into two halves, each holding a _WebPanel_
+ # The top half loads and after a delay (3000 ms) posts a _ReadyNotice_
+ # On the _ReadyNotice_ the top half loads a green page and the bottom half a red page
+
+Both pages listen for *appready*:
+
+{code}
+function onAppReady() {
+    alert('appready from PAGE'); // colour here
+    bridge.call(null, null, 'Echo', 'echo', ['hello']);
+};
+{code}
+
+{panel:title=Observed Behaviour|borderStyle=dashed|borderColor=#ccc|titleBGColor=#F7D6C1|bgColor=#FFFFCE}
+ - _appready_ fires only for the red page (bottom)
+ - The _bridge.call_ succeeds for the red page (bottom)
+ - _appready_ doesn't fire for the green page (top)
+{panel}
+
+{panel:title=Expected Behaviour|borderStyle=dashed|borderColor=#ccc|titleBGColor=#F7D6C1|bgColor=#FFFFCE}
+_appready_ should fire for both pages, and the _bridge.call_ requests should go through at once.
+{panel}
+
+{panel:title=Extra Details|borderStyle=dashed|borderColor=#ccc|titleBGColor=#F7D6C1|bgColor=#FFFFCE}
+ - Seen on version 6.2 and 6.3
+ - Not seen when the pages load one after the other
+{panel}
+
+A workaround is to post the notice twice:
+
+{code}
+setTimeout(function () { post('ReadyNotice'); }, 3000);
+setTimeout(function () { post('ReadyNotice'); }, 3500);
+{code}
+
+*The second post shouldn't be needed.*

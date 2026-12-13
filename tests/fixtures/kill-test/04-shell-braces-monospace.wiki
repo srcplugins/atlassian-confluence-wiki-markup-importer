@@ -1,0 +1,26 @@
+*Found by the cross-platform CLI tests* proposed in QRY-640 — see [PR #2210|https://example.com/quarry/pull/2210]. Unlike the other failures those tests found, this one is *not* skipped there: the tests cannot run in parallel on Windows without it, because {{quarry stop \-\-all}} reads this directory.
+
+h3. The bug
+
+Three places agree on the variable and its default. {{bin/quarry.cmd}} is the only one that ignores it:
+
+|| where || what it does ||
+| {{bin/quarry}} line 88 | {{: "${QUARRY_RUN_DIR:=$QUARRY_HOME/run}"}}, then used throughout |
+| {{ProcessRegistry}} line 41 | reads the {{quarry.run.dir}} property, which {{bin/quarry}} sets from {{QUARRY_RUN_DIR}} |
+| {{bin/quarry.cmd}} | hardcodes the {{run}} directory under {{%QUARRY_HOME%}} in four places |
+
+So on Windows a user who sets {{QUARRY_RUN_DIR}} is ignored: the port files go to {{run}} under {{%QUARRY_HOME%}}, and {{stop \-\-all}} and {{status}} look there too.
+
+h3. It contradicts the documentation
+
+{quote}The {{status}} command uses the {{QUARRY_RUN_DIR}} environment variable to find the port files of running instances, which defaults to the {{run}} directory.{quote}
+
+h3. Fix
+
+Add the default next to the other {{QUARRY_HOME}} handling and replace the four hardcoded paths:
+
+{code}
+IF NOT DEFINED QUARRY_RUN_DIR set "QUARRY_RUN_DIR=%QUARRY_HOME%\run"
+{code}
+
+Same variable, same default, so nothing changes for anyone who doesn't set it.

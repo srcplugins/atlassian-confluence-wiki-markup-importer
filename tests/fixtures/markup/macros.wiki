@@ -1,0 +1,34 @@
+{toc}
+
+Status {status:colour=Green|title=Done} here.
+
+{expand:Details}
+Hidden text.
+{expand}
+
+{anchor:here}Anchored text.
+
+{section}
+{column}
+Left column.
+{column}
+{column}
+Right column.
+{column}
+{section}
+
+{children}
+
+{jira:KEY-1}
+
+{include:DOCS:Home}
+
+{date:2026-01-01}
+
+{html}<b>raw</b>{html}
+
+{adf}{"type":"paragraph"}{adf}
+
+{unknownmacro}
+
+{unknownbody}inside{unknownbody}

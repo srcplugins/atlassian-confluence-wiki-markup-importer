@@ -1,0 +1,55 @@
+h3. Summary
+
+The disk usage guard marks a node FULL when snapshots fill the data directory, even though snapshots are hard links that take no new space until compaction removes the originals. Writes from ordinary roles are then refused while the disk has room.
+
+h3. Environment
+
+||Item||Value||
+|Image|{{pebblebed:7.1.3}}|
+|Data directory|300 MB tmpfs|
+|Monitor interval|5 s|
+|Guard threshold|90 %|
+
+h3. Steps
+
+# Start {{pebblebed:7.1.3}} in a container named {{pb-guard}} with the settings above.
+# Load about 170 MB of rows with the bundled load tool.
+# Take a snapshot: {{pbctl snapshot --tag before}}.
+# Run a major compaction.
+# Within the monitor interval ({{guard.monitor_interval_ms}}, default 30 s) the node becomes FULL and writes are refused; {{df}} is unchanged.
+
+h4. Output
+
+{noformat}
+$ df -h /data
+Filesystem      Size  Used Avail Use% Mounted on
+tmpfs           300M  171M  129M  57% /data
+{noformat}
+
+{noformat}
+WARN  [GuardMonitor] Disk usage 94% exceeds threshold 90%, state FULL
+WARN  [WriteGate] Refusing write from role 'app_writer': node is FULL
+{noformat}
+
+h3. Cause
+
+The guard sums the size of every file under the data directory, snapshots included. A snapshot's files share blocks with the live files until the live ones are compacted away.
+
+{noformat}
+live sstables      168 MB
+snapshot 'before'  168 MB (hard links)
+counted            336 MB
+on disk            171 MB
+{noformat}
+
+h3. Reproduction script
+
+The script is attached: [^pebblebed-guard-snapshot-repro.sh]
+
+* It needs only Docker.
+* It cleans up its container on exit.
+* It prints the guard state every second.
+
+{noformat}
+./pebblebed-guard-snapshot-repro.sh --interval 5
+{noformat}

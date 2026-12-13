@@ -1,0 +1,37 @@
+All catalog database operations run at {*}READ_COMMITTED{*}:
+ * {*}Transactions ({{{}TxnStore{}}}){*}: {{TransactionScope}} asks for {{{}Isolation.READ_COMMITTED{}}} explicitly.
+ * {*}Metadata ({{{}CatalogStore{}}}){*}: the persistence layer defaults to {{{}store.transactionIsolation = "read-committed"{}}}.
+
+However, {{PoolDataSourceProvider}} leaves the pool's default isolation unset. On {*}MySQL and MariaDB{*}, connections therefore arrive at *REPEATABLE READ*
+----
+Because pooled connections arrive at {*}REPEATABLE READ{*}, the transaction manager ({{{}PooledTransactionManager{}}}) sees a mismatch on {*}every transaction{*}:
+ # {*}At start{*}: it sees the connection at {*}REPEATABLE READ{*}, saves that, and sends an extra statement to change it:
+{code:sql}
+    SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED; -- Round trip #1
+    {code}
+
+ # {*}At commit or rollback{*}: it sets the connection back to *REPEATABLE READ* before returning it to the pool:
+{code:sql}
+    SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ; -- Round trip #2
+    {code}
+
+At startup, the query log shows a single {{SELECT COUNT(\*) FROM TXNS}} costing *7 statements instead of 5* (2￹
+extra round trips on every transaction):
+
+*Before (pool 4.0 - 7 statements):*
+{noformat}
+Query   SELECT @@session.transaction_isolation
+Query   SET SESSION TRANSACTION ISOLATION LEVEL READ COMMITTED   <-- Extra #1
+Query   SET autocommit=0
+Query   SELECT COUNT(*) FROM "TXNS" WHERE "TXN_STATE" = 'o'      <-- The query
+Query   COMMIT
+Query   SET autocommit=1
+Query   SET SESSION TRANSACTION ISOLATION LEVEL REPEATABLE READ  <-- Extra #2{noformat}
+*After (pool 7.1 with READ_COMMITTED as its default - 5 statements):*
+{noformat}
+Query SELECT @@session.transaction_isolation
+Query SET autocommit=0
+Query SELECT COUNT(*) FROM "TXNS" WHERE "TXN_STATE" = 'o' <-- The query
+Query COMMIT
+Query SET autocommit=1{noformat}
+{*}Proposal{*}: set {{{}transactionIsolation=TRANSACTION_READ_COMMITTED{}}} on the pool when the catalog creates it.

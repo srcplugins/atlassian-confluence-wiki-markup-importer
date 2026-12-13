@@ -1,0 +1,46 @@
+When a WHERE predicate reads a field two or more levels deep from the result of a function call, for example {{{}FIRST_NON_NULL(p1, p2).a.b = 'x'{}}}, and the source implements {{{}AcceptsFilterPushdown{}}}, the planner rewrites the predicate wrongly. The call and the field path are dropped, and the predicate becomes {{{}p1 = 'x'{}}}. That predicate is:
+ * passed to {{{}pushFilters(){}}},
+ * kept as the remaining filter in the {{Project}} above the scan,
+ * and used by projection pushdown, which drops the other argument ({{{}p2{}}}).
+
+The query quietly returns wrong rows. Turning off {{planner.source.filter-pushdown}} gives the right rows.
+h3. Steps to reproduce
+
+Data file {{{}/tmp/sample/part-0.json{}}}:
+{noformat}
+{"p1":{"a":{"b":"x"}},"p2":{"a":{"b":"y"}},"s":"s1"}
+{"p1":null,"p2":{"a":{"b":"x"}},"s":"s2"}
+{noformat}
+{code:sql}
+CREATE TEMPORARY TABLE t (
+  p1 ROW<a ROW<b STRING>>,
+  p2 ROW<a ROW<b STRING>>,
+  s  STRING
+) WITH ('connector'='files', 'path'='file:///tmp/sample', 'format'='json');
+
+SELECT s FROM t WHERE FIRST_NON_NULL(p1, p2).a.b = 'x';
+{code}
+{*}Expected:{*} {{{}s1{}}}, {{s2}}
+{*}Actual:{*} 0 rows
+
+Plan with pushdown on (the default):
+{noformat}
+Project(select=[s], where=[(p1 = 'x')])
++- SourceScan(table=[[catalog, db, t, filter=[=(p1, 'x')], project=[p1, s]]], fields=[p1, s])
+{noformat}
+Plan with {{{}SET 'planner.source.filter-pushdown' = 'false';{}}}:
+{noformat}
+Project(select=[s], where=[(FIRST_NON_NULL(p1, p2).a.b = 'x')])
++- SourceScan(table=[[catalog, db, t]], fields=[p1, p2, s])
+{noformat}
+h3. Root cause
+
+In {{ExpressionExtractor.visitFieldAccess}} ({{{}ExpressionExtractor.scala{}}}):
+{code:scala}
+access.getReference match {
+  // a nested field inside a composite value is not pushed down
+  case _: CallExpr => return None
+  case _ =>
+}
+{code}
+The guard only looks at the outermost access, so a second level reaches the call. A single level ({{{}f(x).a{}}}) is caught; two or more are not :(

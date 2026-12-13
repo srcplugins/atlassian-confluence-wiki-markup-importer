@@ -1,0 +1,39 @@
+QUERY
+
+{code:java}
+SELECT
+ t_12.city c_4,
+ REGEXP_EXTRACT( sales_t5.product_info, '(^|,)size:([^,]+)', 2 ),
+ COALESCE( t_12.city = 'Lisbon' AND REGEXP_EXTRACT( sales_t5.product_info, '(^|,)size:([^,]+)', 2 ) = 'Large', false)
+FROM
+ (select 1 customer_id, "size:Small" product_info union select 2 customer_id, "size:Large" product_info union select 3 customer_id, "size:Small" product_info )sales_t5
+ JOIN (
+  SELECT 1 customer_c10, 1 region_c9 UNION SELECT 2 customer_c10, 1 region_c9 UNION SELECT 3 customer_c10, 2 region_c9
+ ) t_8 ON sales_t5.customer_id = t_8.customer_c10
+ JOIN ( SELECT 'Lisbon' city, 1 region_c13 UNION SELECT 'Oslo' city, 2 region_c13
+ ) t_12 ON t_8.region_c9 = t_12.region_c13
+WHERE
+ COALESCE( t_12.city = 'Lisbon' AND REGEXP_EXTRACT( sales_t5.product_info, '(^|,)size:([^,]+)', 2 ) = 'Large', false)
+GROUP BY
+ t_12.city,
+ REGEXP_EXTRACT( sales_t5.product_info, '(^|,)size:([^,]+)', 2 ),
+ COALESCE( t_12.city = 'Lisbon' AND REGEXP_EXTRACT( sales_t5.product_info, '(^|,)size:([^,]+)', 2 ) = 'Large', false);
+{code}
+
+RESULT
+
+{noformat}
++---------+--------+--------+
+|   c_4   |  _c1   |  _c2   |
++---------+--------+--------+
+| Lisbon  | Large  | true   |
+| Lisbon  | Small  | false  |
+| Oslo    | Small  | false  |
++---------+--------+--------+
+{noformat}
+
+||Column||Expression||
+|_c1|the extracted size|
+|_c2|the WHERE expression|
+
+_c2 is the exact expression in WHERE, so rows where it is false shouldn't be in the output.

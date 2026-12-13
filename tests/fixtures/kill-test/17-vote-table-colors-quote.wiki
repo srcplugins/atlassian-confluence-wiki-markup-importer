@@ -1,0 +1,10 @@
+On ORB-1502 the docs check correctly voted -1 on one module, then the summary voted +1 overall for the change.
+
+{quote}
+| {color:red}-1{color} | {color:red} docs {color} | {color:red} 2m 41s {color} | {color:red} orbweaver-core with JDK 17 generated 6 new + 2 unchanged - 0 fixed = 8 total (was 2) {color} |
+| {color:green}+1{color} | {color:green} docs {color} | {color:green} 0m 22s {color} | {color:green} the change passed with JDK 17 {color} |
+| {color:red}-1{color} | {color:red} docs {color} | {color:red} 3m 2s {color} | {color:red} orbweaver-core with JDK 21 generated 6 new + 2 unchanged - 0 fixed = 8 total (was 2) {color} |
+| {color:green}+1{color} | {color:green} docs {color} | {color:green} 0m 30s {color} | {color:green} the change passed with JDK 21 {color} |
+{quote}
+
+The summary should take the worst vote of each check, not the last one.

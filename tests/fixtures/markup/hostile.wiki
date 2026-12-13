@@ -1,0 +1,7 @@
+<script>alert(1)</script> &amp; &lt;b&gt; &copy;
+
+שלום עולם and مرحبا
+
+[x|javascript:alert(1)]
+
+{{monospace with {braces}}}

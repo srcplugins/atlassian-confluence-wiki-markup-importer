@@ -1,0 +1,48 @@
+h3. Background & Problem Statement
+
+The relay can be configured with {{MirrorNamingPolicy}} to keep topic names the same across clusters instead of prefixing them with the source cluster name (the default in {{{}PrefixNamingPolicy{}}}).
+
+With {{MirrorNamingPolicy}} a one-way relay works, but a two-way relay ({{{}East <-> West{}}}) loops forever:
+{noformat}
+East (orders) ---> relay (E->W) ---> West (orders) ---> relay (W->E) ---> East (orders) ...
+{noformat}
+Because the names match on both sides and nothing records where a record came from under {{{}MirrorNamingPolicy{}}}, each relay treats relayed records as new and sends them back.
+h3. Impact
+ * Unbounded duplication
+
+h3. Steps to Reproduce
+ # Start two clusters ({{{}East{}}} and {{{}West{}}}).
+ # Configure the relay in both directions ({{{}E->W{}}} and {{{}W->E{}}}).
+ # Set {{relay.naming.policy = example.relay.MirrorNamingPolicy}} for both.
+ # Produce one record to {{orders}} on {{{}East{}}}.
+ # Watch it cycle between {{East}} and {{{}West{}}}.
+
+h3. Proposed Enhancement
+
+The relay should mark each record with its origin and refuse to send a record back to the cluster it came from, or warn on an unsafe two-way setup with {{{}MirrorNamingPolicy{}}}.
+
+ 
+
+Every record could carry an origin header; the relay drops a record whose origin is the target.
+
+ 
+{code:java}
+East
+    |
+Record [ Header {origin: East} ]
+    |
+Relay (origin East, target West: send)
+    |
+West
+
+---------------
+
+West
+    |
+Record [ Header {origin: West} ]
+    |
+Relay (origin West, target West: drop)
+    |
+West {code}
+ 
+

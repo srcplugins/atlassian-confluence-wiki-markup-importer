@@ -1,0 +1,20 @@
+A paused task keeps its change logs registered with the restore reader (StateUpdater#pauseTask). The change log reader pauses those partitions, but the reader can still raise an OffsetOutOfRangeException for them:
+ # A fetch that was in flight when the task was paused returns OFFSET_OUT_OF_RANGE. FetchCollector#collect handles the fetch before it checks isPaused().
+ # Position checks after a leader change detect truncation. partitionsNeedingCheck() doesn't skip paused partitions.
+
+ChangeLogReader#pollRestoreRecords turns this into a TaskCorruptedException that names the paused task. StateUpdater#handleCorruptedTask looks the task up only in updatingTasks:
+
+ 
+{code:java}
+final Task corruptedTask = updatingTasks.get(taskId);
+if (corruptedTask == null) {
+    throw new IllegalStateException("Task " + taskId + " is corrupted but is not updating. " + BUG_MESSAGE);
+}
+{code}
+ 
+
+The IllegalStateException stops the state updater thread, so every task fails. handleTaskException already handles a failed task that is in pausedTasks.
+
+*Proposed fix:* handle a corrupted task in pausedTasks like an updating one (mark its change logs corrupted, checkpoint, unregister them), then remove it from pausedTasks.
+
+Reported by [~maintainer] on [https://example.com/orbweaver/pull/3415#discussion-12].

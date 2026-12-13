@@ -1,0 +1,21 @@
+A text column with a case-insensitive collation used as a bucket key is hashed by its bytes, not by its collation, so equal values land in different buckets.
+
+An aggregate, a window or a semi-join over the column then skips its shuffle and splits equal values. Partition keys are compared under their type's equality, so a column as a partition key of its own table is not affected.
+
+||Transform and data||Query||Expected||Actual||Rows lost||
+|{{bucket(n, s)}}, {{s}} {{CI_TEXT}}, rows {{'A'}}, {{'a'}}|{{count(*) OVER (PARTITION BY s)}}|2, 2|1, 1|0|
+|{{bucket(n, s)}}, {{s}} {{CI_TEXT}}, rows {{'A'}}, {{'a'}}|{{SELECT s, count(*) GROUP BY s}}|one row|two rows|0|
+|{{bucket(n, s)}}, semi-join on {{s}}|{{WHERE s IN (SELECT s FROM u)}}|2 rows|1 row|1|
+
+||Case||Shuffle skipped||Correct||
+|binary collation|yes|yes|
+|case-insensitive collation|yes|no|
+|{{identity}} transform|no|yes|
+
+* The semi-join cases come from planning order: {{RewriteSubquery}} runs after {{RewriteCollatedJoin}}, so the semi-join compares {{s}} itself instead of {{CollationKey(s)}}.
+* The aggregate and window cases come from the distribution check, which treats any bucket transform as satisfying a clustering on the same column.
+* See the [design comment|https://example.com/engine/pull/912#comment-55] for the planned rule.
+
+{{identity}}, and a clustering that names the transform itself, are unchanged (y). A connector transform that respects the collation loses shuffle-free plans over the column, since the engine can't tell that it does (n). That trade is worth it (*).
+
+Thanks to the reviewer for the careful read (i).

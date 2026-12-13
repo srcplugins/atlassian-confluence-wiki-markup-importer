@@ -1,0 +1,22 @@
+After a successful Delivery/set call the server answers with an invalid {{{}DeliverySetResponse{}}}:
+{code:json}
+{
+  "accountId": "a7f31c2",
+  "oldState": "41aa2c10-0b4e-4b7e-9d0a-1c2b3d4e5f60",
+  "newState": "52bb3d21-1c5f-4c8f-8e1b-2d3c4e5f6a71",
+  "created": {
+    "k12": "DL-6c1e0f2a-4b3d-4e5f-8a9b-0c1d2e3f4a5b"
+  }
+}{code}
+According to [section 5.3 of the protocol|https://docs.example.org/protocol/core#section-5.3] and [section 7.5.1 of the mail extension|https://docs.example.org/protocol/mail#section-7.5.1] the created argument is wrong, since the {{DeliveryCreationResponse}} is written as a string instead of an object.
+{quote}A map of the creation id to an object containing the properties of the created object that the client didn't send, including every property the server sets.
+{quote}
+Expected response:
+{code:json}
+{
+  "accountId": "a7f31c2",
+  "created": {
+    "k12": { "id": "DL-6c1e0f2a-4b3d-4e5f-8a9b-0c1d2e3f4a5b" }
+  }
+}{code}
+Clients that read {{created.k12.id}} fail on the current answer.

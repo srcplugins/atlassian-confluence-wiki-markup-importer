@@ -179,7 +179,7 @@ Production dependencies included in this app and its UI bundles.
 | css-box-model | 1.2.1 | MIT |
 | css-color-names | 0.0.4 | MIT |
 | css-select | 5.2.2 | BSD-2-Clause |
-| css-what | 6.2.2 | BSD-2-Clause |
+| css-what | 8.1.0 | BSD-2-Clause |
 | csstype | 3.2.4 | MIT |
 | date-fns | 2.30.0 | MIT |
 | debug | 4.4.3 | MIT |
@@ -206,7 +206,7 @@ Production dependencies included in this app and its UI bundles.
 | focus-lock | 1.3.6 | MIT |
 | focus-trap | 2.4.6 | MIT |
 | function-bind | 1.1.2 | MIT |
-| glob | 14.0.3 | BlueOak-1.0.0 |
+| glob | 14.0.7 | BlueOak-1.0.0 |
 | hash-wasm | 4.13.0 | MIT |
 | hasown | 2.0.4 | MIT |
 | headers-utils | 3.0.2 | MIT |
@@ -232,7 +232,7 @@ Production dependencies included in this app and its UI bundles.
 | memoize-one | 6.0.0 | MIT |
 | mime-db | 1.52.0 | MIT |
 | mime-types | 2.1.35 | MIT |
-| minimatch | 11.0.4 | BlueOak-1.0.0 |
+| minimatch | 11.0.10 | BlueOak-1.0.0 |
 | minipass | 7.1.3 | BlueOak-1.0.0 |
 | ms | 2.1.3 | MIT |
 | nth-check | 2.1.1 | BSD-2-Clause |

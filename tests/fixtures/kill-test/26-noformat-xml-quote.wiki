@@ -1,0 +1,49 @@
+How a build profile marked active by default behaves is described in [Build profiles|https://docs.example.org/builder/profiles.html]:
+
+{quote}
+Every profile that is active by default is turned off when another profile in the same build file is turned on from the command line or by its own activation rule.
+{quote}
+
+And it works that way:
+
+{noformat}
+$ tar -zxvf profiles.tar.gz
+$ cd profiles/internal
+$ builder profiles --all
+...
+  Profile: red (active: true, source: build)
+  Profile: green (active: false, source: build)
+  Profile: blue (active: false, source: build)
+...
+
+$ builder profiles --all -P blue
+...
+  Profile: blue (active: true, source: build)
+  Profile: red (active: false, source: build)
+...
+{noformat}
+
+But a profile from the user settings file doesn't turn off the build's default:
+
+{noformat}
+<settings>
+  <profiles>
+    <profile>
+      <id>local</id>
+      <activation>
+        <activeByDefault>true</activeByDefault>
+      </activation>
+    </profile>
+  </profiles>
+</settings>
+{noformat}
+
+{quote}
+Profiles from the settings file take part in activation like any other.
+{quote}
+
+ - red stays active with {{local}}
+ - blue turns red off as expected
+ - the documentation says nothing about the settings file
+
+See also [Settings reference|https://docs.example.org/builder/settings.html].

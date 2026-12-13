@@ -1,0 +1,41 @@
+h3. What happens
+
+The {{integration-pipelines}} job fails intermittently on the step that waits for the sample database to accept connections. The failure is the same on main and on pull requests.
+
+h3. Recent failures
+
+||Run||Branch||Result||
+|[nightly, 14 Jan|https://ci.example.com/runs/88120]|main|timed out after 300 s|
+|[push, 12 Jan|https://ci.example.com/runs/88004]|main|timed out after 300 s|
+|[PR, ORB-412|https://ci.example.com/runs/87951]|feature|passed on retry|
+|[PR, ORB-398|https://ci.example.com/runs/87633]|feature|timed out after 300 s|
+|[nightly, 9 Jan|https://ci.example.com/runs/87502]|main|passed|
+
+h3. Log
+
+{noformat}
+[INFO] Waiting for sample-db on port 5544 ...
+[INFO] sample-db: starting (attempt 1 of 60)
+[WARN] sample-db: connection refused
+[WARN] sample-db: connection refused
+[ERROR] Timed out after 300 s waiting for sample-db
+[ERROR] Step 'wait-for-db' failed with exit code 124
+{noformat}
+
+h3. Observations
+
+* The container starts within ten seconds on a developer machine.
+* On the shared runners the image pull alone takes up to four minutes.
+* The wait step starts its clock before the pull, not after it.
+* Retries pass because the image is then cached.
+
+h3. Proposal
+
+# Pull the image in a separate step before the wait.
+# Start the 300 s clock when the container starts.
+# Log the pull time so slow runners are visible.
+
+h3. Not in scope
+
+* Changing the database image.
+* Moving the job to other runners.

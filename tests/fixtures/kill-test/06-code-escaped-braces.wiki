@@ -1,0 +1,45 @@
+Selecting a nested field from a record column in the columnar connector can return the wrong value or fail with a {{{}ClassCastException{}}}.
+
+{{ColumnScan.readSchema()}} reports the pruned struct, but {{ColumnPartitionReader}} returns the full struct from the catalog. The engine reads fields by position in the reported schema. If {{second}} is the only field selected, it reads the value of {{first}}.
+
+This came up during [end-to-end testing of PR #58|https://example.com/columnar-connector/pull/58#review-301].
+h3. Minimal reproduction
+ # With engine 2.0 and the columnar connector, create a table named {{nested_probe}} in the {{default}} namespace with column family {{{}cf{}}}.
+ # Write one row with key {{{}row1{}}}. Store one record in {{cf p}} with the schema below, with {{{}first = "first-value"{}}} and {{{}second = "second-value"{}}}.
+ # Read the table and run the two projections separately.
+
+{code:java}
+engine.conf.set("engine.optimizer.nestedPruning.enabled", "true")
+
+val recordSchema = """{
+  "type": "record",
+  "name": "Payload",
+  "fields": [
+    \{"name": "first", "type": "string"},
+    \{"name": "second", "type": "string"},
+    \{"name": "quantity", "type": "int"}
+  ]
+}"""
+
+val catalog = """{
+  "table": \{"namespace": "default", "name": "nested_probe"},
+  "rowkey": "key",
+  "columns": {
+    "key": \{"cf": "rowkey", "col": "key", "type": "string"},
+    "payload": \{"cf": "cf", "col": "p", "record": "recordSchema"}
+  }
+}"""
+{code}
+
+||Projection||Expected||Actual||
+|{{payload.second}}|second-value|first-value|
+|{{payload.quantity}}|3|{{ClassCastException}}|
+ 
+h3. Cause
+ # {{readSchema()}} prunes the struct to the selected fields.
+ # The reader decodes the full record and returns it unpruned.
+ # The engine reads position 0 of the pruned struct, which is {{first}} in the full one.
+ 
+{code}
+if (requiredSchema != fullSchema) project(record, requiredSchema)
+{code}
