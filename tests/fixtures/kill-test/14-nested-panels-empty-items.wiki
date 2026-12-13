@@ -1,0 +1,16 @@
+On the page below there's a link that promises the list of pending sign-ups ([Pending sign-ups|https://portal.example.org/members/pending/]) but it leads to an error page. Yes, I was signed in :)
+
+[https://portal.example.org/members/]
+
+ 
+h1. 404 Not Found - Members Portal
+ # 
+ 
+ #  [members|https://portal.example.org/members/pending/]
+
+{panel:bgColor=#ffffff}
+{panel:bgColor=#f2dede}
+404 - Not Found - Members Portal{panel}
+Nothing is here. We'll check the map again, but you should probably try another [link.|https://portal.example.org/members/] * app.error = GET /pending/
+ * app.route = GET /pending/
+ * REQUEST_URI = /members/pending/{panel}

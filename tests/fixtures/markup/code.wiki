@@ -1,0 +1,20 @@
+{code}
+plain code
+{code}
+
+{code:sql}
+select * from runs where status = 'fail';
+{code}
+
+{code:title=Run.java|language=java}
+class Run {}
+{code}
+
+{noformat}
+*not bold* {unknownmacro} [~jsmith]
+{noformat}
+
+{code:javascript}
+const a = '{html}';
+// h1. not a heading
+{code}

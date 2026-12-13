@@ -1,0 +1,31 @@
+h2. Background
+
+During review of ORB-1720 ([orbweaver PR 3310|https://example.com/orbweaver/pull/3310]), [~maintainer]  [raised a concern about shared identities on shared hosts|https://example.com/orbweaver/pull/3310#comment-88].
+
+That discussion was about shared scheduler threads for storage clients and whether to turn them on by default.
+
+Later tests showed related behaviour on the client library's existing event-loop threads, without the shared schedulers. It happens in released 5.1.0, which doesn't contain ORB-1720, and on main with all shared-scheduler flags off.
+
+This report follows up on that concern. It isn't a regression from ORB-1720. Turning the shared schedulers on adds a separate path that needs its own look; leaving them off doesn't remove what is described here.
+h2. Summary
+
+Extension code called by the client library can see another user's identity when it runs on the library's event-loop or completion threads.
+h2. Reproduction
+
+The standalone reproduction uses a local storage stand-in and synthetic credentials.
+ * Create two identities, Ana and Ben.
+ * As Ana, open enough storage clients and run asynchronous copies to start the library's shared event-loop threads. Keep the clients open.
+ * As Ben, open another client and rename an object. The local endpoint answers one 503 so the library also retries.
+ * Record the thread and the current identity in an interceptor, a signer and a credentials provider.
+ * As a control, repeat with Ana's clients closed before Ben starts.
+h2. Observed behaviour
+
+||Version||Runtime||Ana's clients open||Ana's clients closed first||
+|5.1.0|17, 21|Ana on event-loop callbacks|Ben|
+|5.1.0|25|Service identity on worker callbacks|Service identity|
+|main 9f3c2a1|17, 21, 25|Ana on event-loop callbacks|Ben|
+
+Every request Ben makes is signed with Ben's synthetic key. The mismatch is the identity seen by extension code, not the signing key.
+h2. Mechanism
+
+The library uses one event-loop group per process. Its threads keep the context they were created with, so a thread created during Ana's work carries Ana's identity into Ben's callbacks.

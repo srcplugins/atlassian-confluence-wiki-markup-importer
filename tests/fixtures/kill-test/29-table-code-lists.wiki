@@ -1,0 +1,32 @@
+h3. Problem
+
+When {{rename_table}} renames a managed partitioned table and the first attempt fails with a recoverable store error, {{RetryingCatalogHandler}} retries and the retry reports success, but the table is left inconsistent:
+ * table name: new
+ * table location: new path, which doesn't exist on the file system
+ * partition locations: still the old path
+ * data: still in the old directory
+
+The client gets no error.
+h3. Root cause
+
+{{TableRenamer.renameTable}} decides whether a rename moves data by comparing the locations of the old and the new table:
+{code:java}
+boolean movesData = rename && !oldt.getType().equals(TableType.VIEW.toString())
+    && (oldt.getStorage().getLocation().compareTo(newt.getStorage().getLocation()) == 0
+        || StringUtils.isEmpty(newt.getStorage().getLocation()));
+{code}
+The first attempt sets the new location before it fails:
+{code:java}
+newt.getStorage().setLocation(destPath.toString());
+{code}
+h3. Sequence
+ # The first attempt moves no data and fails after setting the location.
+ # The retry sees {{newt}} with the location already set to the new path, so {{movesData}} is false.
+ # The retry renames the table without moving data and succeeds.
+
+||Attempt||Location before||Data moved||Result||
+|1|old|no|error|
+|2|new|no|success|
+h3. Fix
+ * Copy the table object before the first attempt and retry with the copy.
+ * Or compute {{movesData}} from the stored table, not the one passed in.

@@ -1,0 +1,16 @@
+Intro paragraph.
+* one
+** two
+*** three
+**** four
+* back
+# first
+## nested
+#* mixed bullet
+# second
+h2. Heading right after a list
+
+- dash item
+- dash two
+----
+Closing paragraph.

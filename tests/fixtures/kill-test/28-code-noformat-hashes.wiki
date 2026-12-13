@@ -1,0 +1,42 @@
+h2. Summary
+
+Client library 3.1.0 removed the public classes {{example.client.impl.HttpClientBase}} and {{example.client.impl.HttpClientBuilderBase}} (CLI-880). Code compiled against 3.0.0 that uses only the ordinary {{HttpJdkClient.Builder}} methods fails at run time on 3.1.0 with a {{NoSuchMethodError}} on the first builder call. Recompiling against 3.1.0 fixes it: source compatibility holds, binary compatibility doesn't.
+
+h2. Minimal reproducer
+
+{code}
+import java.util.concurrent.TimeUnit;
+import example.client.impl.HttpJdkClient;
+
+public class Consumer {
+  public static void main(String[] args) throws Exception {
+    try (HttpJdkClient client =
+        new HttpJdkClient.Builder("http://127.0.0.1:9100/api")
+            .withConnectionTimeout(10, TimeUnit.SECONDS)
+            .build()) {
+      System.out.println("BUILT " + client.getClass().getName());
+    }
+    System.out.println("CONSUMER OK");
+  }
+}
+{code}
+
+Compiled against 3.0.0, {{javap}} shows the builder calls naming the removed class, for example {{HttpJdkClient$Builder.withConnectionTimeout:(JLjava/util/concurrent/TimeUnit;)Lexample/client/impl/HttpClientBuilderBase;}}.
+
+h2. Tested coordinates
+
+* {{example:client:3.0.0}} (jar sha256 {{0a1b2c3d4e5f60718293a4b5c6d7e8f90a1b2c3d4e5f60718293a4b5c6d7e8f9}}): has both classes.
+* {{example:client:3.1.0}} (jar sha256 {{f9e8d7c6b5a4938271605f4e3d2c1b0af9e8d7c6b5a4938271605f4e3d2c1b0a}}): has neither.
+* Consumer compiled with {{javac --release 17}} against 3.0.0. Runtime: JDK 21.
+
+h2. Expected versus observed
+
+* Expected: classes compiled against 3.0.0 run on 3.1.0, or the upgrade notes say a recompile is needed.
+* Observed on 3.1.0, same bytes: exit 1 with
+
+{noformat}
+java.lang.NoSuchMethodError: 'example.client.impl.HttpClientBuilderBase example.client.impl.HttpJdkClient$Builder.withConnectionTimeout(long, java.util.concurrent.TimeUnit)'
+        at Consumer.main(Consumer.java:8)
+{noformat}
+
+* Recompiled against 3.1.0, the same source runs 👍

@@ -1,0 +1,22 @@
+Casting a timestamp before 1677 to {{TIMESTAMP(9)}} through the variant type returns a time near 2262 instead of failing or returning the correct value.
+
+{code:sql}
+SELECT x, CAST(PARSE_DOC('<a type="dateTime">' || x || '</a>')['a'] AS TIMESTAMP(9)) AS ts
+FROM (VALUES ('1677-09-21T00:12:43.145224192'), ('1677-09-21T00:12:44.000000001')) AS t(x);
+{code}
+
+h3. Result
+
+||x||ts||
+|1677-09-21T00:12:43.145224192|2262-04-11T23:47:16.854775808|
+|1677-09-21T00:12:44.000000001|1677-09-21T00:12:44.000000001|
+
+The first row is wrong (x) and the second is right (/).
+
+h3. Cause
+
+{{VariantUtil#nanosSinceEpoch}} returns {{ChronoUnit.NANOS.between(Instant.EPOCH, instant)}}. For 00:12:43 the epoch second is -9223372037, and multiplying it by 10^9 overflows a {{long}} without an exception.
+
+* The check for the range should come before the multiplication.
+* {{Math.multiplyExact}} would throw instead of wrapping.
+* A test with the first nanosecond that fits would catch both sides.

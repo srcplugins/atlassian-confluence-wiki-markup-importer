@@ -1,0 +1,33 @@
+The extended query parser loses an operator that sits between an opening parenthesis and a quoted phrase.
+
+A negated phrase in parentheses then matches the documents that contain the phrase instead of those that don't. The same happens to the exclamation mark operator before a quoted phrase, even without a parenthesis. The standard parser handles all of these correctly.
+h3. Steps to reproduce
+ # Start the {{sampledocs}} example.
+ # Run each query below with the extended parser and the parameters below.
+ # Run the same queries with {{{}parser=standard{}}}.
+ # Compare the parsed queries in the debug output.
+
+{noformat}
+bin/lanternfish start -e sampledocs
+parser=extended&fields=id&debug=true
+{noformat}
+Parsed queries on 2.4.0:
+{noformat}
+q=-"x"
+  extended: +(-(id:x) +*:*)^1.0
+  standard: (-id:x +*:*)^1.0
+
+q=(-"x")
+  extended: +(id:x)
+  standard: (-id:x +*:*)
+
+q=!"x"
+  extended: +(id:x)
+  standard: (-id:x +*:*)
+{noformat}
+h3. Cause
+ * The tokenizer treats the quote as the start of a term and drops the pending operator.
+ * The parenthesis case goes through the same path.
+h3. Expected
+ * {{(-"x")}} and {{!"x"}} parse like {{-"x"}}.
+ * Nothing changes for queries without quotes.

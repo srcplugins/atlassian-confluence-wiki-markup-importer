@@ -1,0 +1,28 @@
+{panel:bgColor=#FFFFEE}
+*This description was moved here from the project's previous tracker,* where the issue was first filed.
+
+Comments, attachments and history from before the move *were not copied* and stay on the old tracker.
+{panel}
+
+{panel:title=(!) IMPORTANT|borderColor=#FF0000|bgColor=#FFEEEE}
+This affects only 2.3.0 and 2.3.1, so *we need patch releases for both* and a public notice with an advisory number.
+
+We also need to tell the hosting partners before the notice goes out.
+{panel}
+
+As reported by a user:
+
+{quote}
+Hello, team.
+
+While testing a deployment I found that a file name is shown without escaping in the file browser.
+
+A file whose name holds markup runs that markup in the browser of anyone who opens the folder.
+
+h4. Steps:
+
+# Upload a file named {{"><img src=x onerror=alert(1)>.txt}}
+# Refresh the folder that holds the file. The browser runs the script.
+
+Guidance on escaping: https://example.org/security/output-encoding
+{quote}

@@ -1,0 +1,29 @@
+{panel:title=Description|titleBGColor=#3FA|bgColor=#DDD}
+When the schema compiler generates classes, fields of type {{string}} can use either the standard {{String}} type or the compiler's own {{Text}} type. Deep copies of a record ignore that choice and always produce {{Text}}, so a copied record fails when its {{string}} fields are read as {{String}}.
+{panel}
+
+{panel:title=Steps To Reproduce|titleBGColor=#8DB|bgColor=#DDD}
+# Create a schema with several {{string}} fields.
+# Generate classes with the {{String}} option.
+# Create a record, then copy it with {{Records.deepCopy}}.
+# Read a field of the copy as {{String}}.
+# See the example in [the sample project|https://example.com/schema-samples/blob/main/deep-copy/CopyTest.java].
+{panel}
+
+{panel:title=Expected Results|titleBGColor=#AD3|bgColor=#DDD}
+The copy's fields have the same Java types as the original's.
+{panel}
+
+{panel:title=Actual Results|titleBGColor=#D55|bgColor=#DDD}
+{code}
+java.lang.ClassCastException: class example.schema.Text cannot be cast to class java.lang.String
+	at example.records.Order.getCustomer(Order.java:84)
+	at example.CopyTest.copyKeepsStringType(CopyTest.java:31)
+{code}
+{panel}
+
+A workaround is to annotate each field:
+
+{code}
+{"name": "customer", "type": {"type": "string", "java-class": "java.lang.String"}}
+{code}

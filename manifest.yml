@@ -1,12 +1,12 @@
 modules:
-  confluence:spaceSettings:
-    - key: wiki-markup-importer
+  confluence:contentAction:
+    - key: wiki-markup-importer-import
       resource: main
       render: native
       resolver:
         function: resolver
-      title: Wiki Markup Importer for Confluence
-      route: wiki-markup-importer
+      title: Import wiki markup
+      viewportSize: xlarge
   function:
     - key: resolver
       handler: index.handler
@@ -15,9 +15,12 @@ resources:
     path: src/app.tsx
 permissions:
   scopes:
+    - read:confluence-content.all
+    - read:page:confluence
     - read:space:confluence
+    - write:page:confluence
 app:
-  id: ari:cloud:ecosystem::app/00000000-0000-0000-0000-000000000000
+  id: ari:cloud:ecosystem::app/ddf86c3f-42f7-4eef-9546-1ec4e10eec5e
   runtime:
     name: nodejs24.x
     memoryMB: 256

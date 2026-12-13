@@ -1,0 +1,11 @@
+*Background:*
+
+The CI runner reports this warning:
+
+{panel:title=Runner log|borderStyle=dashed|borderColor=#cccccc|titleBGColor=#ffffce|bgColor=#f7d6c1}
+{color:#ffab00}Warning:{color} The `add-path` command is deprecated and will be turned off soon. Use environment files instead. For more information see: docs.example.com/runner/environment-files
+{panel}
+
+*Proposal:*
+
+Follow [the recommended replacement|https://docs.example.com/runner/environment-files/] and use the {{{color:blue}PATH file{color}}} as part of the CI jobs.

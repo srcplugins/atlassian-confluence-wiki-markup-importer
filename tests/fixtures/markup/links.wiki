@@ -1,0 +1,7 @@
+Plain https://example.com/plain and [https://example.com/bare]
+
+[Example|https://example.com/text] and [Mail|mailto:someone@example.com]
+
+[#section] and [DOCS:Some Page] and [Named|DOCS:Some Page]
+
+[javascript:alert(1)] and [Query|https://example.com/a?b=1&c=2]

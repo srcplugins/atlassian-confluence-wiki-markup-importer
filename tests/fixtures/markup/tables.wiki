@@ -1,0 +1,6 @@
+|| Area || Result || Notes ||
+| Login | *PASS* | [docs|https://example.com/docs] |
+| Billing | | empty middle cell |
+
+|| Row head | value one |
+|| Second head | value two |

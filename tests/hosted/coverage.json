@@ -1,0 +1,140 @@
+{
+  "schemaVersion": 1,
+  "features": [
+    {
+      "id": "WM-01",
+      "behavior": "A member imports generated wiki markup from a page's More actions menu as a new child page, and the stored page is what the preview showed",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent page in the fixture space; the member's saved session; generated-report.wiki with the member's account mentioned",
+      "assertion": "The preview answer's outline equals the hand-written one with nothing reported; the dialog says Created with a link to the page; an administrator read shows one child of the parent with the title, the member as author, version 1 and the same outline; the parent's version is unchanged",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-02",
+      "behavior": "A member who may only view the space opens the importer and is refused at the preview; nothing is created",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "The fixture space's persistent roles: the restricted user and all licensed users hold Viewer, the member Collaborator; a journaled parent page; the restricted user's session; the new page journaled under its marked title before Preview",
+      "assertion": "The restricted user's space operations include read and not create page; the preview answer and the dialog give the add-pages refusal, no Create button shows, no create invocation is sent, no page has the intended title and the parent has no children",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/create-table.test.mjs"]
+    },
+    {
+      "id": "WM-03",
+      "behavior": "A title already taken in the space is refused before anything is written, and the markup stays",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Two journaled pages in the fixture space; the member's session",
+      "assertion": "The preview answer and the dialog give the title-taken message, no Create button shows, the markup is kept, the existing page's version is unchanged and the parent has no children",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-04",
+      "behavior": "A double click on Create page sends one create, and a second dialog previewed with the same title is refused afterwards",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent; the administrator's and the member's dialogs both previewed with one journaled title",
+      "assertion": "Exactly one create invocation from the member's double click, which creates the page; the administrator's Create answers title taken; the parent has exactly that one child, by the member",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-05",
+      "behavior": "A page just under the converted-size limit is created; one over it, or markup over 400 KB, is refused",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent; generated dense tables of 95 KB and 115 KB; 400 KB + 1 of markup",
+      "assertion": "The 95 KB table is created with every row stored; the 115 KB table is refused with its size and the 4.5 MB limit; the oversized markup shows the 400 KB message with no preview invocation",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-06",
+      "behavior": "A blog post offers no import",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "A journaled blog post in the fixture space",
+      "assertion": "The dialog shows \"Wiki markup import works from pages.\", no markup field, and no preview invocation",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-07",
+      "behavior": "A page imported under a view-restricted parent inherits the restriction",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent restricted to the administrator and the member",
+      "assertion": "The member's import is created under the parent; the member can read it and the restricted user gets 403 or 404",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-08",
+      "behavior": "The administrator imports in their personal space",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "A journaled page in the administrator's personal space",
+      "assertion": "The preview names the personal space; the created page is in it, under the page, by the administrator, with lists.wiki's hand-written outline",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-09",
+      "behavior": "An imported page is an ordinary page: it edits and versions like any other",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "The page WM-01 created",
+      "assertion": "The member's edit through REST makes version 2 by the member with the new content",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-10",
+      "behavior": "A member imports a new page using only the keyboard: the arrow keys move the choice, Tab reaches the title, markup, Preview and Create page, and Enter presses them",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "One journaled parent page in the fixture space; the member's session; basic.wiki; the new page journaled under its marked title before Create page",
+      "assertion": "Arrow keys check Add to the end (the title field hides) and New child page again; Enter on Preview answers the corpus outline; Enter on Create page answers created; an administrator read shows one child by the member at version 1 with the hand-written outline",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/ui.test.mjs"]
+    },
+    {
+      "id": "WM-11",
+      "behavior": "Every corpus file previews as its hand-written outline and report, and Confluence stores that page unchanged",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent; every tests/fixtures/markup file; one journaled page per file created through REST from the previewed page",
+      "assertion": "Each preview's outline and report equal tests/fixtures/markup/expected.mjs; each stored page reads back with the same outline; the dialog lists the report with counts; the same markup previews to the same digest",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/boundary.test.mjs", "tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-12",
+      "behavior": "The kill test: 30 wiki markup samples written for the test with the constructs of real issue descriptions preview with nothing in the report but attachments and Confluence-only macros",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Journaled parent page to open the dialog from; tests/fixtures/kill-test samples; previews only, nothing created",
+      "assertion": "Each sample's report equals the one written before the first run in tests/fixtures/kill-test/samples.mjs, and at least 25 of 30 pass the kill criterion",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/markup.test.mjs"]
+    },
+    {
+      "id": "WM-13",
+      "behavior": "A member adds wiki markup to the end of the page the dialog opened from: the page keeps its content and gains the markup as its next version, and an edit made between the preview and the press is refused",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "A journaled page in the fixture space with text, a table and a macro; the member's session; basic.wiki; an administrator's edit through REST after a second preview",
+      "assertion": "The preview answers the added part, the version read and no unpublished edits; the update answers updated; an administrator read shows the next version by the member with the app's version message and the old outline followed by the markup's; after the administrator's edit, the press answers the page-changed message and the page holds only the administrator's version",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/update-table.test.mjs", "tests/ui.test.mjs"]
+    },
+    {
+      "id": "WM-14",
+      "behavior": "A member replaces the content of the page the dialog opened from; the old content stays in its history; a member the page's restrictions let view but not edit is refused",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "Two journaled pages in the fixture space, the second restricted to edits by the administrator only; the member's session; basic.wiki",
+      "assertion": "The update answers updated; an administrator read shows the next version by the member with the replace message and only the markup's outline, and the previous version reads back with the old outline; on the restricted page the preview answers the no-permission-to-edit message, no write button shows and its version is unchanged",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/update-table.test.mjs", "tests/ui.test.mjs"]
+    },
+    {
+      "id": "WM-15",
+      "behavior": "From the space overview a member previews wiki markup added to the end of the space's home page, a page with no draft",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "The fixture space's home page, made with the space and never opened in the editor (the member's draft read answers 404); the member's session; previews only, nothing written",
+      "assertion": "Replace is not offered; the preview answers append to the home page with its title, the space key, the version an administrator read and no unpublished edits, and the markup's outline; the destination line and Add to page show; no update invocation is sent and the home page's version is unchanged",
+      "cleanup": "none: read-only",
+      "lowerLevelTests": ["tests/update-table.test.mjs"]
+    }
+  ]
+}

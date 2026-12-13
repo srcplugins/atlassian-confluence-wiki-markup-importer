@@ -1,0 +1,5 @@
+!https://example.com/chart.png!
+
+!https://example.com/wide.png|width=300!
+
+Inline !logo.png! and [^report.pdf] and !photo.png|thumbnail!

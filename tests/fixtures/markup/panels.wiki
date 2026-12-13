@@ -1,0 +1,15 @@
+{panel:title=Heads up|bgColor=#FFFFCE}
+Panel body.
+{panel}
+
+{info}Info body{info}
+
+{note}Note body{note}
+
+{warning}Warning body{warning}
+
+{tip}Tip body{tip}
+
+{quote}Quoted body{quote}
+
+bq. A block quote

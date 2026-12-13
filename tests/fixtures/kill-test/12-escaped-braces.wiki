@@ -1,0 +1,44 @@
+{\{DatePatternParser.matchSeparator}} compares the separator run found in the input with the separator run in the pattern when \{{FX}} is on, at
+[DatePatternParser.java:712|https://example.com/lanternfish/blob/main/src/DatePatternParser.java#L712]:
+
+{code:java}
+if (formatExact && !token.text.equals(found.toString())) {
+  throw new IllegalArgumentException("FX on and separator found: " + found
+      + " does not match expected separator: " + token.text);
+}
+{code}
+
+The two sides follow different rules. By the class comment, a hyphen right before a \{{tzh}} token is the time zone's sign and not a separator, unless it is the only separator character.
+So \{{found}} leaves that hyphen out, while \{{token.text}} (the raw run from the pattern) keeps it. When the run before \{{tzh}} is longer than one character and ends in a hyphen, the two never match and FX always throws.
+
+h3. Reproducer
+
+{code:java}
+// parses
+new DatePatternParser("yyyy-mm-dd -tzh:tzm", true).parse("2026-01-20 -07:00");
+
+// the same pattern with FX throws
+new DatePatternParser("FXyyyy-mm-dd -tzh:tzm", true).parse("2026-01-20 -07:00");
+// IllegalArgumentException: FX on and separator found:   does not match expected separator:  -
+{code}
+
+Two controls (the same shape without \{{tzh}}; a single hyphen):
+
+{noformat}
+OK  pattern="FXyyyy-mm-dd -hh24:mi"   input="2026-01-20 -10:30"
+OK  pattern="FXyyyy-mm-dd-tzh:tzm"    input="2026-01-20-07:00"
+{noformat}
+
+h3. Impact
+
+Reachable through \{{CAST (... AS TIMESTAMP FORMAT '...')}}. The user gets
+{\{IllegalArgumentException}} on a pattern that works with FX off. Minor: the shape is narrow, and everything else about FX and \{{tzh}} works.
+
+h3. Fix
+
+{code:diff}
+-    if (formatExact && !token.text.equals(found.toString())) {
++    if (formatExact && !expected.equals(found.toString())) {
+{code}
+
+A test for \{{testExactFormat()}} covers both controls and the failing pattern.

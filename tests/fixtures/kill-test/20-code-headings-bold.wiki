@@ -1,0 +1,37 @@
+h3. Summary
+
+{{quarry.cmd stop \-\-all}} does nothing when another instance's port is also given, while {{bin/quarry}} stops everything. The two scripts disagree about which option wins.
+
+h3. Where
+
+In {{bin/quarry.cmd}} the {{\-\-all}} branch is only taken when no port was parsed:
+
+{code}
+840:   if "%STOP_ALL%"=="1" if "%PORT%"=="" (
+841:     for %%f in ("%QUARRY_RUN_DIR%\*.port") do (
+842:       set found_it=1
+843:       call :stop_port %%~nf
+844:     )
+845:     if "!found_it!"=="0" echo No instances found to stop.
+846:   )
+{code}
+
+{code}
+870:   if not "%PORT%"=="" (
+871:     call :stop_port %PORT%
+872:     if "!found_it!"=="0" echo No instance found on port %PORT%
+873:   )
+{code}
+
+{{bin/quarry}} has no such condition — its {{\-\-all}} branch at line 912 ({{if $stop_all; then}}) runs whenever the command is {{stop}}, so the scripts disagree.
+
+h3. Expected
+
+*Both scripts should stop everything* when {{\-\-all}} is given, and warn that the port is ignored.
+
+h3. Related
+
+* [PR #2210|https://example.com/quarry/pull/2210] — the cross-platform tests that found it.
+* The {{stop}} usage text in both scripts.
+
+🤖 Drafted with help from a tool, checked by hand.

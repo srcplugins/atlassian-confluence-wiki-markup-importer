@@ -1,0 +1,29 @@
+The release workflow uses two third-party actions that are not on the project's [allowed actions list|https://example.org/infra/allowed-actions.yml]. Since the list became mandatory, the workflow is refused before it starts.
+
+h3. What the policy says
+
+{quote}
+Workflows may only use actions owned by the organization, actions from verified creators, and actions on the allowed list, each pinned to a full commit hash.
+{quote}
+
+See the [workflow policy|https://example.org/infra/workflow-policy.html] for the full text.
+
+h3. Actions in use
+
+||Action||Version||On the list||
+|checkout|v4|yes|
+|setup-toolchain|v2|yes|
+|publish-archive|v1.3|no|
+|sign-artifacts|main|no, and not pinned|
+
+{quote}
+A refused workflow fails with "action not allowed" before any job runs.
+{quote}
+
+h3. Options
+
+# Ask for both actions to be added to the list, pinned to hashes.
+# Replace {{publish-archive}} with a script step, which the policy allows.
+# Replace {{sign-artifacts}} with the organization's own signing action.
+
+Option 2 and 3 together remove the dependency on the list entirely.
