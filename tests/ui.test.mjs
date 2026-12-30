@@ -798,6 +798,38 @@ test('while an update is unconfirmed, Preview, typing and the choice can’t bri
   assert.equal(ui.calls('update').length, 1);
 });
 
+test('a key, a choice or Preview from before the write button was pressed can’t unlock an unconfirmed update', async () => {
+  for (const [name, late] of [
+    ['key', (held) => held.typed({ target: { value: 'h1. Title!' } })],
+    ['choice', (held) => held.chosen({ target: { value: 'replace' } })],
+    ['Preview', (held) => held.preview()],
+  ]) {
+    const ui = await open(
+      resolver({
+        previewUpdate: placed(),
+        update: Error('Invocation timed out'),
+        reconcileUpdate: { ok: true, value: { status: 'unchanged', title: 'Runbooks' } },
+      }),
+    );
+    await choose(ui, 'append');
+    await ui.type('markup', 'h1. Title');
+    await ui.press('Preview');
+    const held = {
+      typed: ui.field('TextArea').props.onChange,
+      chosen: ui.field('RadioGroup').props.onChange,
+      preview: ui.button('Preview').props.onClick,
+    };
+    await ui.press('Add to page');
+    assert.ok(ui.button('Check again'), name);
+    late(held);
+    await settle();
+    assert.ok(ui.button('Check again'), `${name}: the check stays`);
+    assert.equal(ui.button('Preview').props.isDisabled, true, name);
+    assert.equal(ui.calls('previewUpdate').length, 1, name);
+    assert.equal(ui.calls('update').length, 1, name);
+  }
+});
+
 test('the write button stays, loading, while an uncertain update is checked', async () => {
   const gate = deferred();
   const ui = await open(
