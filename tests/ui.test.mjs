@@ -10,6 +10,7 @@ import { registerHooks } from 'node:module';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import ts from 'typescript';
+import { hostField } from './support/host-field.mjs';
 
 // Forge bundles app.tsx with webpack; here TypeScript compiles the JSX and the default import of
 // the CommonJS UI kit gets its `default`, as the bundler gives it.
@@ -49,7 +50,10 @@ let bridge = { doc: null, invokes: [], answer: async () => ({}), extension: page
 globalThis.self = globalThis;
 globalThis.__bridge = {
   callBridge: async (command, data) => {
-    if (command === 'reconcile') bridge.doc = data.forgeDoc;
+    if (command === 'reconcile') {
+      bridge.doc = data.forgeDoc;
+      bridge.fields?.forEach((field) => field.render());
+    }
     // A function stands for a context Forge hasn't answered yet.
     else if (command === 'getContext')
       return typeof bridge.extension === 'function'
@@ -88,7 +92,13 @@ async function open(answer, extension = page) {
   const button = (label) =>
     all().find((node) => node.type === 'LoadingButton' && textOf(node) === label);
   const field = (type) => all().find((node) => node.type === type);
+  // The two text fields as the page shows them.
+  const title = hostField(() => field('Textfield'));
+  const markup = hostField(() => field('TextArea'));
+  mine.fields = [title, markup];
+  const host = { title, markup };
   return {
+    host,
     invokes: mine.invokes,
     calls: (key) => mine.invokes.filter((call) => call.functionKey === key),
     text: () => textOf(mine.doc),
@@ -109,14 +119,16 @@ async function open(answer, extension = page) {
       node.props.onClick();
       await settle();
     },
+    /** Puts `value` in a field in one event, as a paste does. */
     async type(what, value) {
-      field(what === 'title' ? 'Textfield' : 'TextArea').props.onChange({ target: { value } });
+      host[what].enter(value);
       await settle();
     },
-    value: (what) => field(what === 'title' ? 'Textfield' : 'TextArea').props.value,
-    async fill(title = 'Imported', markup = 'h1. Title') {
-      await this.type('title', title);
-      await this.type('markup', markup);
+    /** The text the page shows in a field. */
+    value: (what) => host[what].shown(),
+    async fill(newTitle = 'Imported', newMarkup = 'h1. Title') {
+      await this.type('title', newTitle);
+      await this.type('markup', newMarkup);
     },
   };
 }
@@ -803,6 +815,158 @@ test('the write button stays, loading, while an uncertain update is checked', as
   gate.release({ ok: true, value: { status: 'unchanged', title: 'Runbooks' } });
   await settle();
   assert.equal(ui.button('Add to page'), undefined);
+});
+
+// The fields on a slow page: each key's render reaches it one key late (support/host-field.mjs).
+test('a title and markup typed faster than the page renders keep every letter, and Create page sends them', async () => {
+  const ui = await open(resolver({ preview: previewed(), create: created }));
+  await ui.host.title.type('Nightly report');
+  ui.host.title.settle();
+  assert.equal(ui.value('title'), 'Nightly report');
+  await ui.host.markup.type('h2. Notes\n* one');
+  ui.host.markup.settle();
+  assert.equal(ui.value('markup'), 'h2. Notes\n* one');
+  assert.equal(ui.value('title'), 'Nightly report');
+  await ui.press('Preview');
+  await ui.press('Create page');
+  const sent = { title: 'Nightly report', markup: 'h2. Notes\n* one' };
+  assert.deepEqual(
+    ui.invokes.map((call) => call.payload),
+    [sent, { ...sent, digest }],
+  );
+});
+
+test('Preview pressed before the last key is rendered sends what the fields show', async () => {
+  const ui = await open(resolver({ preview: previewed(), previewUpdate: placed() }));
+  await ui.fill('Repor', 'h1. Titl');
+  const press = ui.button('Preview').props.onClick;
+  ui.host.title.enter('Report');
+  ui.host.markup.enter('h1. Title');
+  press();
+  await settle();
+  assert.deepEqual(ui.invokes, [
+    { functionKey: 'preview', payload: { title: 'Report', markup: 'h1. Title' } },
+  ]);
+  // The same for a choice not rendered yet, and in place.
+  const again = ui.button('Preview').props.onClick;
+  ui.field('RadioGroup').props.onChange({ target: { value: 'append' } });
+  ui.host.markup.enter('h1. Titles');
+  again();
+  await settle();
+  assert.deepEqual(ui.invokes.slice(1), [
+    { functionKey: 'previewUpdate', payload: { mode: 'append', markup: 'h1. Titles' } },
+  ]);
+  assert.ok(ui.button('Add to page'));
+  // Nor does it ask for the title of a new page that is no longer the choice.
+  const untitled = await open(resolver({ previewUpdate: placed() }));
+  await untitled.type('markup', 'h1. Title');
+  const early = untitled.button('Preview').props.onClick;
+  untitled.field('RadioGroup').props.onChange({ target: { value: 'append' } });
+  early();
+  await settle();
+  assert.equal(untitled.message(), null);
+  assert.equal(untitled.calls('previewUpdate').length, 1);
+});
+
+test('a write button pressed after an edit, before the edit is rendered, writes nothing', async () => {
+  for (const [where, label, edit] of [
+    ['new', 'Create page', (ui) => ui.host.title.enter('Imported!')],
+    ['new', 'Create page', (ui) => ui.host.markup.enter('h1. Title!')],
+    [
+      'new',
+      'Create page',
+      (ui) => ui.field('RadioGroup').props.onChange({ target: { value: 'append' } }),
+    ],
+    ['append', 'Add to page', (ui) => ui.host.markup.enter('h1. Title!')],
+    ['replace', 'Replace content', (ui) => ui.host.markup.enter('h1. Title!')],
+  ]) {
+    const ui = await open(
+      resolver({
+        preview: previewed(),
+        previewUpdate: placed({ mode: where }),
+        create: created,
+        update: updatedAnswer(where),
+      }),
+    );
+    await ui.fill();
+    if (where !== 'new') await choose(ui, where);
+    await ui.press('Preview');
+    const press = ui.button(label).props.onClick;
+    edit(ui);
+    press();
+    await settle();
+    assert.equal(ui.calls('create').length + ui.calls('update').length, 0, label);
+    assert.equal(ui.button(label), undefined, label);
+    assert.ok(!ui.types().includes('AdfRenderer'), label);
+  }
+});
+
+test('the title comes back when a new page is chosen again, and after an import in place', async () => {
+  const ui = await open(resolver({ previewUpdate: placed(), update: updatedAnswer() }));
+  await ui.fill('Kept', 'h1. Title');
+  await choose(ui, 'append');
+  assert.equal(ui.value('title'), null);
+  assert.equal(ui.value('markup'), 'h1. Title');
+  await choose(ui, 'new');
+  assert.equal(ui.value('title'), 'Kept');
+  await choose(ui, 'append');
+  await ui.press('Preview');
+  await ui.press('Add to page');
+  assert.equal(ui.value('markup'), '');
+  await choose(ui, 'new');
+  assert.equal(ui.value('title'), 'Kept');
+  // What was sent is gone for the next import too, not only from view.
+  await ui.press('Preview');
+  assert.deepEqual(ui.message(), { appearance: 'error', text: 'Paste the wiki markup to import.' });
+});
+
+test('after a create both fields start empty, and a late key from the old ones changes nothing', async () => {
+  const ui = await open(resolver({ preview: previewed(), create: created }));
+  await ui.fill();
+  const late = [ui.field('Textfield').props.onChange, ui.field('TextArea').props.onChange];
+  await ui.press('Preview');
+  await ui.press('Create page');
+  for (const onChange of late) onChange({ target: { value: 'left over' } });
+  await settle();
+  assert.equal(ui.value('title'), '');
+  assert.equal(ui.value('markup'), '');
+  assert.equal(ui.message()?.appearance, 'success');
+  await ui.press('Preview');
+  assert.deepEqual(ui.message(), { appearance: 'error', text: 'Enter a title for the new page.' });
+  await ui.type('title', 'Next');
+  await ui.press('Preview');
+  assert.deepEqual(ui.message(), { appearance: 'error', text: 'Paste the wiki markup to import.' });
+});
+
+test('a key that lands in the locked markup of an unconfirmed update is sent by the next preview', async () => {
+  const checks = ['unchanged', 'changed'];
+  const ui = await open(
+    resolver({
+      previewUpdate: placed(),
+      update: Error('Invocation timed out'),
+      reconcileUpdate: () => ({ ok: true, value: { status: checks.shift(), title: 'Runbooks' } }),
+    }),
+  );
+  await choose(ui, 'append');
+  await ui.type('markup', 'h1. Title');
+  await ui.press('Preview');
+  await ui.press('Add to page');
+  await ui.type('markup', 'h1. Titles');
+  assert.ok(ui.button('Check again'));
+  await ui.press('Check again');
+  await ui.press('Preview');
+  assert.equal(ui.value('markup'), 'h1. Titles');
+  assert.equal(ui.calls('previewUpdate')[1].payload.markup, 'h1. Titles');
+  assert.equal(ui.calls('update').length, 1);
+});
+
+test('the markup never crosses the bridge back to its field', async () => {
+  const ui = await open(resolver({ preview: previewed() }));
+  await ui.fill('Imported', 'x'.repeat(400 * 1024));
+  await ui.press('Preview');
+  assert.ok(ui.button('Create page'));
+  const rendered = JSON.stringify(ui.all()[0]);
+  assert.ok(rendered.length < 100 * 1024, `${rendered.length} characters rendered`);
 });
 
 test('where it goes and the unpublished-edits warning come before the write button', async () => {

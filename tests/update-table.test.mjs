@@ -323,7 +323,7 @@ test('the preview says whether the page has unpublished edits, ignoring save-tim
   }
 });
 
-// Measured 2026-12-07 (wiki-markup-importer#kcyp): a page nobody has opened in the editor since it
+// Measured 2026-12-07: a page nobody has opened in the editor since it
 // was made with its space (a space's home page) has no draft, and the draft read answers 404
 // "Draft for page with id [N] not found", where the page read just before answered 200.
 const noDraft = {

@@ -3,9 +3,15 @@
 // attributes listed below). The IDs Confluence makes up, and its own layout and size attributes,
 // are left out.
 
-/** A link's target; a link to a page that doesn't exist yet as "create SPACE/Title". */
+/**
+ * A link's target; a link to a page that doesn't exist yet as "create SPACE/Title". Newer
+ * Confluence sites add `&unresolvedPageRef=true` to that link; the title itself is encoded.
+ */
 function target(href) {
-  const missing = /\/wiki\/pages\/createpage\.action\?spaceKey=([^&]+)&title=(.+)$/.exec(href);
+  const missing =
+    /\/wiki\/pages\/createpage\.action\?spaceKey=([^&]+)&title=([^&]+)(?:&unresolvedPageRef=true)?$/.exec(
+      href,
+    );
   return missing ? `create ${missing[1]}/${decodeURIComponent(missing[2])}` : href;
 }
 

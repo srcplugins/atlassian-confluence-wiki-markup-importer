@@ -14,7 +14,7 @@
       "id": "WM-02",
       "behavior": "A member who may only view the space opens the importer and is refused at the preview; nothing is created",
       "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
-      "fixture": "The fixture space's persistent roles: the restricted user and all licensed users hold Viewer, the member Collaborator; a journaled parent page; the restricted user's session; the new page journaled under its marked title before Preview",
+      "fixture": "The fixture space's persistent roles, which every suite sets after install when missing (tests/hosted/prepare-space-roles.mjs): the restricted user and all licensed users hold Viewer, the member Collaborator; a journaled parent page; the restricted user's session; the new page journaled under its marked title before Preview",
       "assertion": "The restricted user's space operations include read and not create page; the preview answer and the dialog give the add-pages refusal, no Create button shows, no create invocation is sent, no page has the intended title and the parent has no children",
       "cleanup": "journal-verified",
       "lowerLevelTests": ["tests/boundary.test.mjs", "tests/create-table.test.mjs"]
@@ -135,6 +135,15 @@
       "assertion": "Replace is not offered; the preview answers append to the home page with its title, the space key, the version an administrator read and no unpublished edits, and the markup's outline; the destination line and Add to page show; no update invocation is sent and the home page's version is unchanged",
       "cleanup": "none: read-only",
       "lowerLevelTests": ["tests/update-table.test.mjs"]
+    },
+    {
+      "id": "WM-16",
+      "behavior": "A title and markup typed fast on a slow page keep every letter, and the created page and an addition to a page hold exactly what was typed",
+      "suite": "tests/hosted/wiki-markup-importer.features.spec.mjs",
+      "fixture": "One journaled parent page in the fixture space; the member's session; the new page journaled under its marked title before it is typed",
+      "assertion": "Title and markup are typed once each, a 40 ms key delay with the page's CPU slowed 30 times, and Preview pressed right after the last key: the fields and the preview hold the whole text; typing on takes Create page away until a new preview; an administrator read shows the created page's title and outline whole; both fields are empty after it; markup typed the same way for Add to the end is added whole to the parent",
+      "cleanup": "journal-verified",
+      "lowerLevelTests": ["tests/ui.test.mjs"]
     }
   ]
 }
