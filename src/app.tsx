@@ -195,11 +195,18 @@ const failure = (error: unknown, fallback: string) =>
 function App() {
   const context = useProductContext();
   const [where, setWhere] = useState<Where>('new');
-  const [title, setTitle] = useState('');
-  const [markup, setMarkup] = useState('');
+  // The text a title field starts with, when it is shown again.
+  const [startTitle, setStartTitle] = useState('');
+  // New each time an import empties the fields: only new fields show other text than was typed.
+  const [form, setForm] = useState(0);
+  // What the page shows. A press can come before the last key's render reaches the page, whose
+  // buttons then still hold the render before it: Preview and the write buttons read this.
+  const onPage = useRef({ form: 0, where: 'new' as Where, title: '', markup: '' });
   const [preview, setPreview] = useState<Preview | null>(null);
   // The in-place preview; only one of the two is ever set.
   const [placed, setPlaced] = useState<InPlacePreview | null>(null);
+  // Whichever of the two still stands; null from the edit on, before its render reaches the page.
+  const standing = useRef<Preview | InPlacePreview | null>(null);
   const [busy, setBusy] = useState<'preview' | 'create' | 'check' | null>(null);
   const [notice, setNotice] = useState<Notice | null>(null);
   // Requests in flight; a loading button still accepts clicks.
@@ -221,19 +228,45 @@ function App() {
   const pending = notice?.kind === 'unconfirmedUpdate';
   // Locked while a write or its check runs (their answer can clear the form), and while pending.
   const locked = busy === 'create' || busy === 'check' || pending;
+  const shown = preview ?? placed;
 
-  const edit = (apply: () => void) => {
-    if (pending) return;
-    edits.current++;
-    apply();
+  const dropPreview = () => {
+    standing.current = null;
     setPreview(null);
     setPlaced(null);
+  };
+  const edited = () => {
+    edits.current++;
+    dropPreview();
     setNotice(null);
+  };
+  const choose = (next: Where) => {
+    if (pending) return;
+    onPage.current.where = next;
+    setWhere(next);
+    edited();
+  };
+  const typed = (field: 'title' | 'markup', text: string) => {
+    // A key from a field an import has since emptied changes nothing.
+    if (form !== onPage.current.form) return;
+    onPage.current[field] = text;
+    if (field === 'title') setStartTitle(text);
+    if (!pending) edited();
+  };
+  /** Starts the markup field again, empty, and with `titleToo` the title. */
+  const empty = (titleToo: boolean) => {
+    onPage.current.markup = '';
+    if (titleToo) {
+      onPage.current.title = '';
+      setStartTitle('');
+    }
+    setForm(++onPage.current.form);
   };
 
   function local() {
-    if (where === 'new' && !title.trim()) return 'Enter a title for the new page.';
-    if (where === 'new' && title.trim().length > titleLimit)
+    const { where: to, title, markup } = onPage.current;
+    if (to === 'new' && !title.trim()) return 'Enter a title for the new page.';
+    if (to === 'new' && title.trim().length > titleLimit)
       return `The title is longer than ${titleLimit} characters.`;
     if (!markup.trim()) return 'Paste the wiki markup to import.';
     if (new TextEncoder().encode(markup).length > markupLimit)
@@ -250,17 +283,24 @@ function App() {
     }
     running.current = true;
     const started = edits.current;
+    const { where: to, title, markup } = onPage.current;
     setBusy('preview');
     setNotice(null);
     try {
-      if (where === 'new') {
+      if (to === 'new') {
         const result = readPreview(await invoke<unknown>('preview', { markup, title }));
-        if (started === edits.current) setPreview(result);
+        if (started === edits.current) {
+          standing.current = result;
+          setPreview(result);
+        }
       } else {
         const result = readPreviewUpdate(
-          await invoke<unknown>('previewUpdate', { mode: where, markup }),
+          await invoke<unknown>('previewUpdate', { mode: to, markup }),
         );
-        if (started === edits.current) setPlaced(result);
+        if (started === edits.current) {
+          standing.current = result;
+          setPlaced(result);
+        }
       }
     } catch (error) {
       if (started === edits.current)
@@ -277,9 +317,8 @@ function App() {
   function created(page: PageLink) {
     edits.current++;
     setNotice({ kind: 'created', page });
-    setPreview(null);
-    setTitle('');
-    setMarkup('');
+    dropPreview();
+    empty(true);
   }
 
   /**
@@ -313,8 +352,8 @@ function App() {
   function updated(mode: InPlaceMode, pageTitle: string) {
     edits.current++;
     setNotice({ kind: 'updated', mode, title: pageTitle });
-    setPlaced(null);
-    setMarkup('');
+    dropPreview();
+    empty(false);
   }
 
   /**
@@ -336,7 +375,7 @@ function App() {
       }
       if (found.status === 'changed') {
         // This import isn't in the page: a new preview is needed.
-        setPlaced(null);
+        dropPreview();
         setNotice({
           kind: 'error',
           text: `Someone else changed "${found.title}", so this import isn't in it. Preview again.`,
@@ -366,8 +405,8 @@ function App() {
     }
   }
 
-  async function runCreate() {
-    if (running.current || !preview) return;
+  async function runCreate(previewed: Preview) {
+    const { title, markup } = onPage.current;
     running.current = true;
     setBusy('create');
     setNotice(null);
@@ -375,16 +414,16 @@ function App() {
       let result;
       try {
         result = readCreate(
-          await invoke<unknown>('create', { markup, title, digest: preview.digest }),
+          await invoke<unknown>('create', { markup, title, digest: previewed.digest }),
         );
       } catch (error) {
         // A refusal: nothing was created. Anything else may have created the page.
         if (error instanceof PublicResponseError) {
           setNotice({ kind: 'error', text: error.message });
-          if (error.message.startsWith('The preview is out of date')) setPreview(null);
+          if (error.message.startsWith('The preview is out of date')) dropPreview();
           return;
         }
-        result = { status: 'uncertain', title: preview.title } as const;
+        result = { status: 'uncertain', title: previewed.title } as const;
       }
       if (result.status === 'created') created(result);
       else {
@@ -407,7 +446,7 @@ function App() {
       result = readUpdate(
         await invoke<unknown>('update', {
           mode: previewed.mode,
-          markup,
+          markup: onPage.current.markup,
           digest: previewed.digest,
           version: String(previewed.version),
           warned: String(previewed.unpublished),
@@ -419,7 +458,7 @@ function App() {
         if (
           /^(The preview is out of date|The page changed|Someone has started)/.test(error.message)
         )
-          setPlaced(null);
+          dropPreview();
         return;
       }
       // Anything but a refusal may have changed the page.
@@ -434,12 +473,14 @@ function App() {
       });
       // The pressed button stays, loading, through the check. If the outcome is still open, only
       // the read-only check is offered from then on.
-      if (await reconcileUpdate(result.mode, result.version, previewed.digest)) setPlaced(null);
+      if (await reconcileUpdate(result.mode, result.version, previewed.digest)) dropPreview();
     }
   }
 
   async function runWrite() {
-    if (running.current || pending || !(preview ?? placed)) return;
+    // Only for the preview the button was shown with, while it stands: a press that comes after an
+    // edit, but before the edit's render, writes nothing.
+    if (running.current || pending || !shown || shown !== standing.current) return;
     if (placed) {
       running.current = true;
       setBusy('create');
@@ -452,10 +493,9 @@ function App() {
       }
       return;
     }
-    await runCreate();
+    if (preview) await runCreate(preview);
   }
 
-  const shown = preview ?? placed;
   return (
     <Stack space="space.200">
       {notice ? (
@@ -475,30 +515,37 @@ function App() {
           value={where}
           options={contentOf(context).type === 'space' ? overviewChoices : choices}
           isDisabled={locked}
-          onChange={(event) => edit(() => setWhere(event.target.value as Where))}
+          onChange={(event) => choose(event.target.value as Where)}
         />
       </Stack>
       {where === 'new' ? (
         <Stack space="space.050">
           <Label labelFor="wiki-markup-title">Title of the new page</Label>
+          {/*
+            Neither field has a `value`: UI Kit puts one that does back to its last rendered text
+            after each key, until the next render crosses the bridge, so a key pressed meanwhile
+            would lose letters. `defaultValue` is only the text the field starts with.
+          */}
           <Textfield
+            key={form}
             id="wiki-markup-title"
-            value={title}
+            defaultValue={startTitle}
             isDisabled={locked}
-            onChange={(event) => edit(() => setTitle(event.target.value))}
+            onChange={(event) => typed('title', event.target.value)}
           />
         </Stack>
       ) : null}
       <Stack space="space.050">
         <Label labelFor="wiki-markup-text">Wiki markup</Label>
+        {/* A markup field always starts empty: the markup never crosses the bridge back to it. */}
         <TextArea
+          key={form}
           id="wiki-markup-text"
-          value={markup}
           isDisabled={locked}
           minimumRows={10}
           resize="vertical"
           isMonospaced
-          onChange={(event) => edit(() => setMarkup(event.target.value))}
+          onChange={(event) => typed('markup', event.target.value)}
         />
       </Stack>
       {/* Where it goes and the unpublished-edits warning come before the write button, so a

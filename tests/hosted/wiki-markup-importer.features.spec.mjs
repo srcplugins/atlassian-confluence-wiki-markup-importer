@@ -610,8 +610,8 @@ test('WM-10 a member imports with the keyboard: choice, title, markup, Preview a
 
   const intended = imports.intend('Typed with the keyboard');
   await tabTo(page, form.title);
-  // Keys at a person's pace: the frame's renders lag a machine's. The markup arrives as a paste.
-  await page.keyboard.type(intended.title, { delay: 40 });
+  // Typed as fast as the browser takes keys (WM-16 slows the page too); the markup is a paste.
+  await page.keyboard.type(intended.title);
   await expect(form.title).toHaveValue(intended.title);
   await tabTo(page, form.markup);
   await page.keyboard.insertText(file.markup);
@@ -630,4 +630,95 @@ test('WM-10 a member imports with the keyboard: choice, title, markup, Preview a
   const read = await readBack(confluence, stored.id);
   expect(read).toMatchObject({ parentId: parent.id, authorId: member, version: { number: 1 } });
   expect(outline(read.adf)).toEqual(file.outline);
+});
+
+/**
+ * Types `text` once at the end of a field, a 40 ms key delay with the page's CPU slowed 30 times,
+ * runs `press` right after the last key, and checks that the field kept `whole` and the focus stayed
+ * where the press left it. A letter lost here is a product bug: never type it again. `fill()` sets
+ * the text in one event and can't show the loss.
+ */
+async function typeFast(page, field, text, { whole = text, press = undefined } = {}) {
+  await field.click();
+  await field.press('ControlOrMeta+End');
+  const cdp = await page.context().newCDPSession(page);
+  try {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 30 });
+    await field.pressSequentially(text, { delay: 40, timeout: 120_000 });
+    const pressed = await press?.();
+    // Long enough for a late render to put older text back.
+    await page.waitForTimeout(1500);
+    await expect(field).toHaveValue(whole);
+    if (!press) await expect(field).toBeFocused();
+    return pressed;
+  } finally {
+    await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 });
+    await cdp.detach();
+  }
+}
+
+test('WM-16 a member types title and markup fast on a slow page, and the pages hold every letter', async ({
+  confluence,
+  pages,
+  imports,
+}) => {
+  const { member } = imports.accounts;
+  const page = pages.member;
+  const parent = await imports.createPage('Slow page');
+  await openImporter(page, { spaceKey: imports.space.key, pageId: parent.id });
+  const form = dialog(page);
+  const intended = imports.intend('Typed fast');
+  const first = 'h2. Harbour notes\nThe amber lighthouse guards the harbour.';
+  await expect(form.title).toBeVisible({ timeout: 45_000 });
+  await typeFast(page, form.title, intended.title);
+  // Preview straight after the last key (tests/ui.test.mjs proves the press before its render).
+  const early = await typeFast(page, form.markup, first, {
+    press: () => answer(page, 'preview', () => form.preview.click()),
+  });
+  expect(early.ok, early.error).toBe(true);
+  expect(early.value.title).toBe(intended.title);
+  const body = [
+    'heading 2',
+    '  text "Harbour notes"',
+    'paragraph',
+    '  text "The amber lighthouse guards the harbour."',
+  ];
+  expect(outline(early.value.adf)).toEqual(body);
+  await expect(form.create).toBeVisible();
+
+  // Typed on with the preview on screen: it goes, and only a new one can be created.
+  const more = '\n\nThe keeper sleeps until the evening tide.';
+  await typeFast(page, form.markup, more, { whole: first + more });
+  await expect(form.create).toHaveCount(0);
+  const again = await answer(page, 'preview', () => form.preview.click());
+  expect(again.ok, again.error).toBe(true);
+  const created = await answer(page, 'create', () => form.create.click());
+  expect(created).toMatchObject({ ok: true, value: { status: 'created', title: intended.title } });
+  const stored = await readBack(confluence, (await imports.settle(intended)).id);
+  expect(stored).toMatchObject({ title: intended.title, parentId: parent.id, authorId: member });
+  expect(outline(stored.adf)).toEqual([
+    ...body,
+    'paragraph',
+    '  text "The keeper sleeps until the evening tide."',
+  ]);
+  await expect(form.title).toHaveValue('');
+  await expect(form.markup).toHaveValue('');
+
+  // The fields the create emptied, and the page the dialog opened from.
+  const before = await readBack(confluence, parent.id);
+  await form.append.click();
+  await expect(form.append).toBeChecked();
+  await expect(form.title).toHaveCount(0);
+  const added = await typeFast(page, form.markup, 'h3. Added at the evening tide', {
+    press: () => answer(page, 'previewUpdate', () => form.preview.click()),
+  });
+  expect(added.ok, added.error).toBe(true);
+  const updated = await answer(page, 'update', () => form.addToPage.click());
+  expect(updated.value?.status, updated.error).toBe('updated');
+  await expect(form.markup).toHaveValue('');
+  expect(outline((await readBack(confluence, parent.id)).adf)).toEqual([
+    ...outline(before.adf),
+    'heading 3',
+    '  text "Added at the evening tide"',
+  ]);
 });

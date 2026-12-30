@@ -18,7 +18,7 @@ Imports work from pages in global and personal Confluence Cloud spaces. Blog pos
 
 ## Changes to Confluence
 
-Installation adds **Import wiki markup** to the More actions menu. Preview changes nothing. **Create page** adds one child page with the parent's view restrictions. **Add to page** and **Replace content** save a new version of the page you started from, under your name, with the app named in the version comment; if someone has unpublished edits on that page, the update can overwrite them, and the preview warns you first. Confluence notifies the people a new page mentions, as for any page you create. No other page changes, and imported content stays editable after uninstall.
+Installation adds **Import wiki markup** to the More actions menu. Preview changes nothing. **Create page** adds one child page with the parent's view restrictions. **Add to page** and **Replace content** save a new version of the page you started from, under your name, with a version comment that names the app and the change, followed by the first 8 characters of a fingerprint (SHA-256) of the new content, which identify the import, such as "Wiki Markup Importer: added wiki markup at the end (import 3f9a2c1d)"; if someone has unpublished edits on that page, the update can overwrite them, and the preview warns you first. Confluence notifies the people a new page mentions, as for any page you create. No other page changes, and imported content stays editable after uninstall.
 
 ## Permissions
 
@@ -41,6 +41,6 @@ For questions, bug reports, or feature requests, email **support@srcplugins.com*
 
 ## License
 
-Licensed under the [PolyForm Noncommercial License 1.0.0](LICENSE.md).
+Licensed under the [Apache License 2.0](LICENSE.md).
 
 Third-party components and licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

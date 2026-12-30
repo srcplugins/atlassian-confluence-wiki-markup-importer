@@ -29,11 +29,18 @@ const deploy = prerequisite('Deploy to development', [
   '--non-interactive',
 ]);
 const install = prerequisite('Install or upgrade on the primary site', forgeTest('install'));
+// The fixture space's roles WM-02 needs; it changes nothing once they are in place.
+const roles = step(
+  'Prepared fixture space roles',
+  ['node', 'tests/hosted/prepare-space-roles.mjs'],
+  { WIKI_SPACE_ROLES_PREPARE: '1' },
+  { prerequisite: true },
+);
 const journeys = step('Feature journeys', forgeTest('lane', 'features'));
 
 export const suites = {
-  features: [doctor, deploy, install, journeys],
-  full: [doctor, deploy, install, journeys],
+  features: [doctor, deploy, install, roles, journeys],
+  full: [doctor, deploy, install, roles, journeys],
   // Publish deploys its tagged build to development itself, then runs this.
-  release: [doctor, install, journeys],
+  release: [doctor, install, roles, journeys],
 };
