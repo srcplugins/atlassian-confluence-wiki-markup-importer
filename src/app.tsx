@@ -213,6 +213,9 @@ function App() {
   const running = useRef(false);
   // Only the latest edit's preview may show.
   const edits = useRef(0);
+  // From an update nobody could confirm until a check settles it. Its render locks the form, but a
+  // key or press on its way to the app comes before that, through the render before it.
+  const unsettled = useRef(false);
 
   // Until Forge says where the dialog is, neither the form nor the refusal.
   if (context === undefined) return <Spinner label="Loading" />;
@@ -241,7 +244,7 @@ function App() {
     setNotice(null);
   };
   const choose = (next: Where) => {
-    if (pending) return;
+    if (unsettled.current) return;
     onPage.current.where = next;
     setWhere(next);
     edited();
@@ -251,7 +254,7 @@ function App() {
     if (form !== onPage.current.form) return;
     onPage.current[field] = text;
     if (field === 'title') setStartTitle(text);
-    if (!pending) edited();
+    if (!unsettled.current) edited();
   };
   /** Starts the markup field again, empty, and with `titleToo` the title. */
   const empty = (titleToo: boolean) => {
@@ -275,7 +278,7 @@ function App() {
   }
 
   async function runPreview() {
-    if (running.current || pending) return;
+    if (running.current || unsettled.current) return;
     const refused = local();
     if (refused) {
       setNotice({ kind: 'error', text: refused });
@@ -362,6 +365,7 @@ function App() {
    */
   async function reconcileUpdate(mode: InPlaceMode, version: number, digest: string) {
     const unsure = (text: string) => {
+      unsettled.current = true;
       setNotice({ kind: 'unconfirmedUpdate', mode, version, digest, text });
       return true;
     };
@@ -369,6 +373,7 @@ function App() {
       const found = readReconcileUpdate(
         await invoke<unknown>('reconcileUpdate', { mode, version: String(version), digest }),
       );
+      unsettled.current = false;
       if (found.status === 'updated') {
         updated(mode, found.title);
         return false;
@@ -480,7 +485,7 @@ function App() {
   async function runWrite() {
     // Only for the preview the button was shown with, while it stands: a press that comes after an
     // edit, but before the edit's render, writes nothing.
-    if (running.current || pending || !shown || shown !== standing.current) return;
+    if (running.current || unsettled.current || !shown || shown !== standing.current) return;
     if (placed) {
       running.current = true;
       setBusy('create');
