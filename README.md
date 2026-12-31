@@ -6,6 +6,8 @@
 
 Turn Confluence wiki markup into an editable child page, or add it to the page you're on. Preview the formatting and see which macros, mentions and attachments need attention before anything changes.
 
+[Watch the demo](https://youtu.be/b7EVedBD9P4) · [Atlassian Marketplace](https://marketplace.atlassian.com/apps/4063409594/wiki-markup-importer-for-confluence) · [Website](https://srcplugins.com/plugins/atlassian/wiki-markup-importer-for-confluence/)
+
 ## Features
 
 - **Start from a page.** Open **More actions (•••) → Apps → Import wiki markup** on the page you want to import into, or to add a child page to. From a space overview, that is the space's home page.
